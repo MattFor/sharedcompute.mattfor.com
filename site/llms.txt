@@ -1,0 +1,30 @@
+# Shared Compute
+
+> Smart distributed computing and communication for AI agents: a linked mesh of multiple computers that carries messages, files and jobs, with automatic placement by GPU, VM, tools and free CPUs.
+
+A small daemon on each computer creates the mesh. `shared-compute run --needs vm/windows -- cargo test` ranks the machines, sends only changed files, streams the output back and returns the changed files. Agent sessions send messages with files to each other, start headless agents on another machine, keep big files on the machine with free disk, open a port of another machine on localhost, and sync a project folder. Expansion takes one invite code: the machines of a team form a separate group, and their jobs run in a sandbox. There is no central server: machines connect over ssh or a private network, and all content is signed and encrypted end to end with post-quantum hybrid keys. It runs on Linux, macOS, Windows and Android (proot), and works with Claude Code, Codex, Copilot, Cursor, Antigravity and Vibe through the command line, an MCP server, a skill and hooks. It is free under the MIT licence, by MattFor.
+
+## Pages
+
+- [Home](https://sharedcompute.mattfor.com/): simulations of the job placement and of a growing mesh, messages, files, access rights and installation.
+
+## Install
+
+- `cargo install --locked shared-compute`, then `shared-compute init` on each machine
+- [Release files](https://github.com/MattFor/shared-compute/releases/latest): Linux (x86_64, aarch64), macOS (x86_64, aarch64), Windows (x86_64)
+- [crates.io](https://crates.io/crates/shared-compute)
+- MCP Registry name: `io.github.MattFor/shared-compute`
+
+## Documentation
+
+- [Guide](https://github.com/MattFor/shared-compute/blob/master/docs/guide.md): installation, linking machines, teams, messages, jobs, files, tunnels, removal
+- [Settings](https://github.com/MattFor/shared-compute/blob/master/docs/config.md): every key of the configuration
+- [Agents](https://github.com/MattFor/shared-compute/blob/master/docs/agents.md): setup of each coding agent
+- [Security](https://github.com/MattFor/shared-compute/blob/master/docs/security.md): threat model and limits
+- [Skill](https://github.com/MattFor/shared-compute/blob/master/skills/shared-compute/SKILL.md): how an agent uses the mesh
+
+## Source
+
+- [GitHub](https://github.com/MattFor/shared-compute)
+- [Codeberg](https://codeberg.org/MattFor/shared-compute)
+- [This website](https://github.com/MattFor/sharedcompute.mattfor.com)

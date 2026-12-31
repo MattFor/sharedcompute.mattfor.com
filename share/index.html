@@ -1,0 +1,75 @@
+<!doctype html>
+<!-- The link preview site/share.gif is a recording of this page in the dark theme: the simulation of the start page. -->
+<html lang="en">
+    <meta charset="utf-8" />
+    <title>Link preview</title>
+    <base href="../site/" />
+    <link rel="stylesheet" href="style.css" />
+    <style>
+        :root {
+            --text: 0rem;
+            --gap: 0rem;
+        }
+        body {
+            width: 1200px;
+            height: 630px;
+            overflow: hidden;
+        }
+        .hero {
+            padding: 26px 0 14px;
+        }
+        h1 {
+            max-width: none;
+            font-size: 46px;
+        }
+        .top,
+        .maker,
+        .cols,
+        .text,
+        .band,
+        #say,
+        #log,
+        #jobs ~ .step {
+            display: none !important;
+        }
+        .wrap {
+            width: 1120px;
+        }
+        .step {
+            grid-template-columns: 1fr;
+        }
+        .wires {
+            height: 460px;
+            align-content: start;
+            padding-block: 20px 0;
+        }
+        .scores {
+            min-height: 0;
+        }
+        .score {
+            height: 98px;
+            overflow: hidden;
+        }
+        .score > :nth-child(n + 3) {
+            display: none;
+        }
+        #flow {
+            height: 290px;
+        }
+        .stream :is(.wire, .bar) {
+            font-size: 20px;
+        }
+    </style>
+    <body></body>
+    <script type="module">
+        const page = new DOMParser().parseFromString(await (await fetch('index.html')).text(), 'text/html');
+        for (const script of page.querySelectorAll('script')) script.remove();
+        document.body.replaceChildren(...page.body.children);
+        // The same run in each recording
+        let seed = 11;
+        Math.random = () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646;
+        // Transitions follow the clock of the page, not of the recording
+        document.head.append(Object.assign(document.createElement('style'), { textContent: '* { transition: none !important }' }));
+        await import(new URL('page.js', document.baseURI));
+    </script>
+</html>

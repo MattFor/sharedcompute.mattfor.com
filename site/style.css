@@ -1,0 +1,1064 @@
+@font-face {
+    font-family: Overpass;
+    src: url(font/text.woff2) format('woff2');
+    font-weight: 100 900;
+    font-display: swap;
+}
+@font-face {
+    font-family: 'Overpass Mono';
+    src: url(font/mono.woff2) format('woff2');
+    font-weight: 300 700;
+    font-display: swap;
+}
+
+/* Each machine has one colour: its lane, what it sends and its prompt */
+:root {
+    color-scheme: light dark;
+    --ground: light-dark(#fff, #17191c);
+    --raise: light-dark(#eef0f3, #22262a);
+    --line: light-dark(#c4c9cf, #41474e);
+    --ink: light-dark(#17191c, #f2efe8);
+    --dim: light-dark(#555c64, #abb0b6);
+    --laptop: light-dark(#1c5fd4, #6ea8ff);
+    --desktop: light-dark(#b34700, #ff9350);
+    --server: light-dark(#14753f, #5fce93);
+    --phone: light-dark(#8633c4, #d79bff);
+    /* The groups of the capacity simulation: the own mesh, then the teams */
+    --group-0: var(--laptop);
+    --group-1: var(--desktop);
+    --group-2: var(--server);
+    --group-3: var(--phone);
+    --group-4: light-dark(#0d7280, #4fcbdc);
+    --group-5: light-dark(#8a6300, #ecc94b);
+    --group-6: light-dark(#c02a3e, #ff7f8c);
+    --group-7: light-dark(#4b4fd0, #a3a6ff);
+    --group-8: light-dark(#5c6b16, #b9d154);
+    --text: 25rem;
+    --gap: 3.5rem;
+}
+/* No white frame between two pages, and no rubber band at the ends */
+@view-transition {
+    navigation: auto;
+}
+* {
+    box-sizing: border-box;
+}
+html {
+    overscroll-behavior: none;
+    scroll-padding-top: 8rem;
+    background: var(--ground);
+    -webkit-text-size-adjust: 100%;
+}
+body {
+    margin: 0;
+    background: var(--ground);
+    color: var(--ink);
+    font:
+        1.0625rem/1.5 Overpass,
+        'Liberation Sans',
+        sans-serif;
+}
+.wrap {
+    width: min(100% - 2.5rem, 78rem);
+    margin-inline: auto;
+}
+h1,
+h2,
+h3 {
+    margin: 0;
+    font-weight: 800;
+    line-height: 1.08;
+    text-wrap: balance;
+}
+h1 {
+    font-size: clamp(2.25rem, 4.4vw, 3.5rem);
+    letter-spacing: -0.03em;
+}
+h2 {
+    font-size: 1.75rem;
+    letter-spacing: -0.015em;
+}
+h3 {
+    font-size: 1.125rem;
+}
+p {
+    margin: 0.9rem 0 0;
+}
+a {
+    color: inherit;
+    text-decoration-color: var(--dim);
+    text-underline-offset: 0.2em;
+}
+a:hover {
+    color: var(--laptop);
+    text-decoration-color: currentcolor;
+}
+:focus-visible {
+    outline: 3px solid var(--laptop);
+    outline-offset: 2px;
+}
+code,
+pre {
+    font-family: 'Overpass Mono', 'Liberation Mono', monospace;
+    font-size: 0.875rem;
+    font-variant-ligatures: none;
+}
+button {
+    padding: 0.6rem 1.1rem;
+    border: 0;
+    border-radius: 3px;
+    background: var(--ink);
+    color: var(--ground);
+    font:
+        700 1rem/1.4 Overpass,
+        'Liberation Sans',
+        sans-serif;
+    cursor: pointer;
+}
+button:hover {
+    background: var(--laptop);
+}
+a,
+button,
+label,
+.score,
+.cpus i,
+.machine {
+    transition:
+        color 0.2s ease-out,
+        background-color 0.35s ease-out,
+        border-color 0.35s ease-out,
+        text-decoration-color 0.2s ease-out,
+        opacity 0.35s ease-out;
+}
+.small {
+    color: var(--dim);
+    font-size: 0.9375rem;
+}
+
+.laptop {
+    --own: var(--laptop);
+}
+.desktop {
+    --own: var(--desktop);
+}
+.server {
+    --own: var(--server);
+}
+.phone {
+    --own: var(--phone);
+}
+
+.top {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.75rem 2rem;
+    align-items: center;
+    justify-content: space-between;
+    padding-block: 1.25rem;
+}
+.home {
+    display: flex;
+    gap: 0.6rem;
+    align-items: center;
+    font-weight: 800;
+    font-size: 1.125rem;
+    text-decoration: none;
+}
+.home svg {
+    height: 1.6rem;
+    fill: currentcolor;
+}
+.top nav {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem 1.4rem;
+}
+.top nav a:not(:hover) {
+    text-decoration-color: transparent;
+}
+.kofi svg {
+    height: 1.1em;
+    margin-right: 0.35em;
+    fill: currentcolor;
+    vertical-align: -0.2em;
+}
+
+.hero {
+    padding-block: clamp(2rem, 6vw, 5rem) clamp(2.5rem, 5vw, 4rem);
+}
+.headline {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 2rem var(--gap);
+    align-items: center;
+    justify-content: space-between;
+}
+.headline h1 {
+    flex: 1 1 24rem;
+}
+.maker {
+    display: grid;
+    grid-template-columns: auto auto;
+    column-gap: 1rem;
+}
+.maker img {
+    grid-row: span 3;
+    align-self: center;
+    border-radius: 3px;
+}
+.maker p {
+    margin: 0;
+    line-height: 1.55;
+}
+.maker svg {
+    height: 1em;
+    margin: 0 0.35em 0 0.15em;
+    fill: currentcolor;
+    vertical-align: -0.12em;
+}
+.cols {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 1rem var(--gap);
+}
+.hero .cols > p {
+    margin-top: 1.75rem;
+    font-size: 1.3125rem;
+}
+.hero .cols > div {
+    padding-top: 0.9rem;
+}
+.get {
+    display: flex;
+    align-items: stretch;
+    border: 2px solid var(--ink);
+    border-radius: 3px;
+}
+.get code {
+    flex: 1;
+    min-width: 0;
+    padding: 0.7rem 0.9rem;
+    font-size: 1rem;
+    overflow-wrap: anywhere;
+}
+.get button {
+    border-radius: 0;
+}
+
+/* The diagram: text on the left, four lanes on the right */
+.step {
+    display: grid;
+    grid-template-columns: var(--text) minmax(0, 1fr);
+    column-gap: var(--gap);
+}
+.heads {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    align-items: end;
+    background: var(--ground);
+}
+.heads .text {
+    margin: 0;
+    padding-block: 0.75rem;
+    color: var(--dim);
+    font-size: 0.9375rem;
+}
+.heads .text p {
+    margin: 0;
+}
+.key {
+    margin-right: 1.1rem;
+    white-space: nowrap;
+}
+.machines,
+.scores {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+.machine {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    margin-inline: 0.4rem;
+    padding: 0.7rem 0.25rem 0.75rem;
+    border-bottom: 4px solid var(--own);
+    text-align: center;
+}
+.machine b {
+    color: var(--own);
+    font-weight: 800;
+    font-size: 1.25rem;
+    line-height: 1.2;
+}
+.machine > span {
+    color: var(--dim);
+    font-size: 0.875rem;
+}
+.machine.off {
+    opacity: 0.4;
+}
+.cpus {
+    display: grid;
+    grid-template-columns: repeat(8, 0.7rem);
+    grid-auto-rows: 0.7rem;
+    gap: 3px;
+    align-content: start;
+    justify-content: center;
+    min-height: calc(1.4rem + 3px);
+    margin-top: 0.35rem;
+}
+.phone .cpus {
+    grid-template-columns: repeat(4, 0.7rem);
+}
+.cpus i,
+.key i {
+    border: 1.5px solid var(--own, var(--dim));
+}
+.key i {
+    display: inline-block;
+    width: 0.7rem;
+    height: 0.7rem;
+    margin-right: 0.3rem;
+}
+i.busy {
+    background: var(--own, var(--dim));
+}
+i.kept {
+    background: repeating-linear-gradient(-45deg, var(--own, var(--dim)) 0 1.5px, transparent 1.5px 4px);
+}
+
+.diagram .step:not(.heads) > .text {
+    padding-block: 3rem;
+}
+.step + .step:not(#jobs) > .text {
+    border-top: 1px solid var(--line);
+}
+.text .shell {
+    margin-top: 1.25rem;
+}
+.wires {
+    display: grid;
+    grid-template-columns: repeat(8, minmax(0, 1fr));
+    grid-auto-rows: max-content;
+    gap: 1.1rem 0;
+    align-content: center;
+    padding-block: 3rem;
+    background:
+        linear-gradient(var(--laptop) 0 0) 12.5% 0 / 2px 100%,
+        linear-gradient(var(--desktop) 0 0) 37.5% 0 / 2px 100%,
+        linear-gradient(var(--server) 0 0) 62.5% 0 / 2px 100%,
+        linear-gradient(var(--phone) 0 0) 87.5% 0 / 2px 100%;
+    background-repeat: no-repeat;
+}
+.wire {
+    --head: 0.8rem;
+    position: relative;
+    grid-column: var(--c);
+    margin: 0;
+    padding: 0 1.1rem 0.45rem;
+    border-bottom: 3px solid var(--own);
+    font-weight: 700;
+    font-size: 1rem;
+    line-height: 1.25;
+    text-align: center;
+}
+.wire span {
+    padding-inline: 0.35rem;
+    background: var(--ground);
+    -webkit-box-decoration-break: clone;
+    box-decoration-break: clone;
+}
+.wire::after,
+.wire.both::before {
+    content: '';
+    position: absolute;
+    right: 0;
+    bottom: calc(-0.5 * var(--head) - 1.5px);
+    width: var(--head);
+    height: var(--head);
+    background: var(--own);
+    clip-path: polygon(0 0, 100% 50%, 0 100%);
+}
+.wire.left::after,
+.wire.both::before {
+    right: auto;
+    left: 0;
+    clip-path: polygon(100% 0, 0 50%, 100% 100%);
+}
+.wire.dashed {
+    border-bottom-style: dashed;
+}
+.box {
+    grid-column: var(--c);
+    justify-self: center;
+    width: calc(100% - 0.8rem);
+    margin: 0;
+    padding: 0.55rem 0.6rem;
+    border: 2px solid var(--own);
+    border-radius: 3px;
+    background: var(--raise);
+    font-weight: 700;
+    font-size: 1rem;
+    line-height: 1.25;
+    text-align: center;
+    overflow-wrap: anywhere;
+}
+[hidden] {
+    display: none !important;
+}
+/* The laptop is off from here on: its lane ends at the box */
+.ends {
+    overflow: clip;
+}
+.ends .laptop.box {
+    position: relative;
+}
+.ends .laptop.box::after {
+    content: '';
+    position: absolute;
+    top: calc(100% + 2px);
+    left: 0;
+    width: 100%;
+    height: 40rem;
+    background: var(--ground);
+}
+
+.scores {
+    grid-column: 1 / -1;
+    align-self: start;
+    min-height: 9.75rem;
+}
+/* The simulation: what happens now is at the bottom, and time moves it up */
+#flow {
+    position: relative;
+    display: grid;
+    grid-column: 1 / -1;
+    grid-template-columns: subgrid;
+    gap: inherit;
+    align-content: end;
+    height: 25rem;
+    padding-bottom: 28px;
+    overflow: clip;
+    -webkit-mask-image: linear-gradient(transparent, #000 5rem);
+    mask-image: linear-gradient(transparent, #000 5rem);
+}
+.stream {
+    position: absolute;
+    inset: 0 0 auto;
+    will-change: transform;
+}
+.stream .wire {
+    position: absolute;
+    z-index: 1;
+    display: flex;
+    justify-content: center;
+    padding-inline: 0;
+    white-space: nowrap;
+    transform: translateY(-100%);
+}
+.stream .bar {
+    position: absolute;
+    width: 12px;
+    margin: 0 0 0 -6px;
+    border-radius: 2px;
+    background: var(--own);
+    font-weight: 700;
+    font-size: 0.9375rem;
+    line-height: 1.2;
+    white-space: nowrap;
+}
+.bar span {
+    position: absolute;
+    top: 0.45rem;
+    left: 1.1rem;
+    padding-inline: 0.2rem;
+    background: var(--ground);
+}
+.bar.phone span {
+    right: 1.1rem;
+    left: auto;
+}
+.score {
+    margin-inline: 0.4rem;
+    padding: 0.7rem 0.6rem;
+    border: 2px solid var(--line);
+    border-radius: 3px;
+    background: var(--ground);
+    color: var(--dim);
+    font-size: 0.875rem;
+    line-height: 1.3;
+}
+.score b {
+    display: block;
+    color: var(--ink);
+    font-weight: 800;
+    font-size: 1.75rem;
+    line-height: 1.15;
+}
+.score span {
+    display: block;
+    margin-top: 0.3rem;
+    overflow-wrap: anywhere;
+}
+.score.out b {
+    color: var(--dim);
+}
+.score.best {
+    border-color: var(--own);
+    background: var(--raise);
+}
+.score.best b {
+    color: var(--own);
+}
+#say {
+    grid-column: 1 / -1;
+    justify-self: center;
+    margin: 0;
+    padding: 0.1rem 0.6rem;
+    background: var(--ground);
+    font-weight: 700;
+    text-align: center;
+}
+#log {
+    display: flex;
+    flex-direction: column;
+    grid-column: 1 / -1;
+    gap: 0.7rem;
+    height: 17rem;
+    margin: 0 0.4rem;
+    overflow: hidden;
+}
+/* The newest command stays at the bottom */
+#log > :first-child {
+    margin-top: auto;
+}
+.command {
+    flex: none;
+    padding-left: 0.7rem;
+    border-left: 3px solid var(--own);
+}
+
+.shell {
+    margin: 0;
+    padding: 0.9rem 1rem;
+    border-radius: 3px;
+    background: var(--raise);
+    line-height: 1.55;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+.shell > span:not(.command),
+.command > span {
+    display: block;
+    padding-left: 1.5ch;
+    text-indent: -1.5ch;
+}
+/* A word that does not break at its hyphens */
+p:not(.get) > code,
+.score i,
+.shell i {
+    font-style: normal;
+    white-space: nowrap;
+}
+.shell b {
+    color: var(--own);
+    font-weight: 700;
+}
+.shell .note {
+    color: var(--dim);
+}
+
+form {
+    margin-top: 1.5rem;
+}
+fieldset {
+    min-width: 0;
+    margin: 0 0 1.1rem;
+    padding: 0;
+    border: 0;
+}
+legend {
+    padding: 0 0 0.35rem;
+    font-weight: 800;
+}
+/* The state of the sample machines, as one table of settings */
+.panel {
+    border: 2px solid var(--line);
+    border-radius: 3px;
+}
+.panel > * {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    width: 100%;
+    min-height: 3.1rem;
+    margin: 0;
+    padding: 0.4rem 0.7rem;
+}
+.panel > * + * {
+    border-top: 1px solid var(--line);
+}
+.seat legend {
+    float: left;
+    padding: 0;
+    font-weight: 400;
+}
+.choice {
+    display: flex;
+    margin-left: auto;
+    border: 2px solid var(--line);
+    border-radius: 3px;
+}
+.choice label {
+    position: relative;
+    padding: 0.15rem 0.6rem;
+    cursor: pointer;
+}
+.choice label + label {
+    border-left: 1px solid var(--line);
+}
+.choice input {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    opacity: 0;
+    cursor: pointer;
+}
+.choice label:hover {
+    background: var(--raise);
+}
+.choice label:has(:checked) {
+    background: var(--own, var(--ink));
+    color: var(--ground);
+    font-weight: 700;
+}
+.choice label:has(:focus-visible) {
+    outline: 3px solid var(--laptop);
+    outline-offset: 2px;
+}
+.switch {
+    cursor: pointer;
+}
+.switch:hover {
+    background: var(--raise);
+}
+.switch input {
+    position: relative;
+    width: 2.6rem;
+    height: 1.4rem;
+    margin: 0;
+    border: 2px solid var(--dim);
+    border-radius: 3px;
+    appearance: none;
+    cursor: pointer;
+    transition:
+        background-color 0.2s ease-out,
+        border-color 0.2s ease-out;
+}
+.switch input::after {
+    content: '';
+    position: absolute;
+    inset: 2px auto 2px 2px;
+    width: 1rem;
+    background: var(--dim);
+    transition:
+        transform 0.25s cubic-bezier(0.3, 0, 0.2, 1),
+        background-color 0.2s ease-out;
+}
+.switch input:checked {
+    border-color: var(--own);
+    background: var(--own);
+}
+.switch input:checked::after {
+    background: var(--ground);
+    transform: translateX(1.05rem);
+}
+#pause {
+    justify-content: center;
+    border-radius: 0;
+    background: transparent;
+    color: var(--ink);
+}
+#pause:hover {
+    background: var(--raise);
+    color: var(--laptop);
+}
+.jobs button {
+    display: block;
+    width: 100%;
+    margin-bottom: 0.4rem;
+    padding: 0.5rem 0.7rem;
+    border: 2px solid var(--line);
+    background: transparent;
+    color: var(--ink);
+    font-weight: 400;
+    font-size: 1.0625rem;
+    text-align: left;
+}
+.jobs button:hover {
+    border-color: var(--laptop);
+    background: var(--raise);
+}
+.jobs button:active {
+    background: var(--laptop);
+    color: var(--ground);
+}
+.jobs code {
+    margin-right: 0.35rem;
+    font-weight: 700;
+}
+
+.waits > * {
+    opacity: 0;
+}
+
+.band {
+    padding-block: 4rem;
+    border-top: 1px solid var(--line);
+}
+.band h2 {
+    font-size: clamp(1.9rem, 3.6vw, 2.75rem);
+}
+.band .cols {
+    margin-top: 0.6rem;
+}
+.band .cols .shell {
+    margin-top: 0.9rem;
+}
+.lead {
+    max-width: 46rem;
+    font-size: 1.1875rem;
+}
+.scale {
+    margin: 2rem 0 3rem;
+}
+.sliders {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) 2.5rem;
+    gap: 0.6rem 1.25rem;
+    align-items: center;
+}
+.sliders label {
+    font-weight: 700;
+}
+.sliders output {
+    font-weight: 800;
+    font-size: 1.25rem;
+    text-align: right;
+}
+input[type='range'] {
+    --track: linear-gradient(90deg, var(--laptop) var(--part, 24%), var(--line) 0) center / 100% 4px no-repeat;
+    width: 100%;
+    height: 1.75rem;
+    margin: 0;
+    background: var(--track);
+    appearance: none;
+    cursor: pointer;
+}
+input[type='range']::-webkit-slider-thumb {
+    width: 0.9rem;
+    height: 1.6rem;
+    border: 0;
+    border-radius: 3px;
+    background: var(--ink);
+    appearance: none;
+}
+input[type='range']::-moz-range-thumb {
+    width: 0.9rem;
+    height: 1.6rem;
+    border: 0;
+    border-radius: 3px;
+    background: var(--ink);
+}
+input[type='range']:hover::-webkit-slider-thumb {
+    background: var(--laptop);
+}
+input[type='range']:hover::-moz-range-thumb {
+    background: var(--laptop);
+}
+.sums {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    margin: 1.5rem 0;
+    border-block: 1px solid var(--line);
+}
+.sums > div {
+    display: flex;
+    flex-direction: column-reverse;
+    padding: 0.8rem 1rem 0.7rem;
+}
+.sums > div:first-child {
+    padding-left: 0;
+}
+.sums > div + div {
+    border-left: 1px solid var(--line);
+}
+.sums dt {
+    color: var(--dim);
+}
+.sums dd {
+    margin: 0;
+    font-weight: 800;
+    font-size: clamp(1.5rem, 3.4vw, 2.5rem);
+    line-height: 1.1;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+#floor {
+    display: block;
+    width: 100%;
+    height: 30rem;
+}
+
+/* The rights as a table, the rest as a ruled list beside it */
+.guard {
+    align-items: start;
+}
+#rights {
+    margin-top: 1rem;
+}
+table {
+    width: 100%;
+    table-layout: fixed;
+    border-collapse: collapse;
+}
+caption {
+    padding-bottom: 0.6rem;
+    text-align: left;
+}
+thead th {
+    padding: 0.4rem 0.25rem;
+    color: var(--dim);
+    font-weight: 400;
+}
+tbody tr {
+    border-top: 1px solid var(--line);
+}
+tbody th {
+    color: var(--own);
+    font-weight: 800;
+    font-size: 1.125rem;
+    text-align: left;
+}
+tbody td {
+    padding: 0.3rem;
+    text-align: center;
+}
+td input {
+    display: block;
+    width: 100%;
+    height: 2.1rem;
+    margin: 0;
+    border: 2px solid var(--line);
+    border-radius: 3px;
+    appearance: none;
+    cursor: pointer;
+    transition:
+        background-color 0.2s ease-out,
+        border-color 0.2s ease-out;
+}
+td input:hover {
+    border-color: var(--own);
+}
+td input:checked {
+    border-color: var(--own);
+    background: var(--own);
+}
+#granted {
+    min-height: 6.4rem;
+}
+.facts {
+    margin: 1rem 0 0;
+}
+.facts > div {
+    display: grid;
+    grid-template-columns: 6rem minmax(0, 1fr);
+    gap: 0 1rem;
+    padding-block: 0.75rem;
+    border-bottom: 1px solid var(--line);
+}
+.facts > div:first-child {
+    padding-top: 0;
+}
+.facts > div:last-child {
+    border-bottom: 0;
+}
+.facts dt {
+    font-weight: 800;
+}
+.facts dd {
+    margin: 0;
+}
+.ways {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 2.25rem var(--gap);
+    margin-top: 1.75rem;
+}
+.ways .shell {
+    margin-top: 0.7rem;
+}
+.links {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem 1.75rem;
+    margin: 2rem 0 0;
+    padding: 0;
+    list-style: none;
+}
+footer.band {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem 3rem;
+    justify-content: space-between;
+    padding-block: 2rem 3rem;
+}
+footer.band > * {
+    margin: 0;
+}
+
+@media (max-width: 68rem) {
+    :root {
+        --text: 20rem;
+        --gap: 2.25rem;
+    }
+}
+@media (max-width: 56rem) {
+    html {
+        scroll-padding-top: 6rem;
+    }
+    .step,
+    .cols,
+    .ways {
+        grid-template-columns: minmax(0, 1fr);
+    }
+    .heads .text {
+        position: static;
+    }
+    .heads {
+        display: contents;
+    }
+    .machines {
+        position: sticky;
+        top: 0;
+        z-index: 2;
+        background: var(--ground);
+    }
+    .diagram .step:not(.heads) > .text {
+        padding-block: 2rem 1.25rem;
+    }
+    .step + .step:not(#jobs) > .text {
+        border-top: 0;
+    }
+    .wires {
+        padding-block: 1.25rem 2rem;
+    }
+}
+@media (max-width: 40rem) {
+    .sliders {
+        grid-template-columns: minmax(0, 1fr) auto;
+        gap: 0 1rem;
+    }
+    .sliders input {
+        grid-row-start: span 1;
+        grid-column: 1 / -1;
+        order: 1;
+    }
+    .sliders [for='group-size'],
+    .sliders [for='group-size'] ~ output {
+        order: 2;
+    }
+    .sliders #group-size {
+        order: 3;
+    }
+    .sums {
+        grid-template-columns: repeat(6, minmax(0, 1fr));
+    }
+    .sums > div {
+        grid-column: span 2;
+        padding: 0.6rem 0.5rem;
+    }
+    .sums > div:nth-child(4) {
+        padding-left: 0;
+        border-left: 0;
+    }
+    #floor {
+        height: 26rem;
+    }
+    .facts > div {
+        grid-template-columns: 4.75rem minmax(0, 1fr);
+    }
+    .top nav {
+        gap: 0.4rem 1.1rem;
+    }
+    .machine {
+        margin-inline: 0.15rem;
+    }
+    .machine b {
+        font-size: 1rem;
+    }
+    .machine > span:not(.cpus) {
+        display: none;
+    }
+    .cpus {
+        grid-template-columns: repeat(8, 0.4rem);
+        grid-auto-rows: 0.4rem;
+        gap: 2px;
+        min-height: calc(0.8rem + 2px);
+    }
+    .phone .cpus {
+        grid-template-columns: repeat(4, 0.4rem);
+    }
+    .score {
+        margin-inline: 0.15rem;
+        padding: 0.45rem 0.2rem 0.45rem 0.3rem;
+        font-size: 0.75rem;
+    }
+    .score b {
+        font-size: 1.25rem;
+    }
+    .wire,
+    .box,
+    .stream .bar {
+        font-size: 0.8125rem;
+    }
+    .scores {
+        min-height: 13.5rem;
+    }
+    #flow {
+        height: 21rem;
+    }
+    .wire {
+        padding-inline: 0.7rem;
+    }
+    .box {
+        width: calc(100% - 0.3rem);
+        padding: 0.4rem 0.25rem;
+    }
+}
+@media (prefers-reduced-motion: no-preference) {
+    html {
+        scroll-behavior: smooth;
+    }
+}
+@media (prefers-reduced-motion: reduce) {
+    *,
+    ::view-transition-group(*),
+    ::view-transition-old(*),
+    ::view-transition-new(*) {
+        transition: none !important;
+        animation: none !important;
+    }
+}
+@media (scripting: none) {
+    .js-only {
+        display: none;
+    }
+}
