@@ -240,7 +240,7 @@ label,
     fill: currentcolor;
     vertical-align: -0.14em;
 }
-/* Four wires leave the traces of the chip. A job runs down each one and lights its part of the button */
+/* Four wires leave the edge of the chip. A job runs down each one and lights its part of the button */
 .feed,
 .kofi {
     --turn: 6s;
@@ -262,9 +262,6 @@ label,
 .feed .chip {
     color-scheme: dark;
 }
-.feed .pad {
-    stroke-width: 4px;
-}
 .feed .job {
     stroke-width: 8px;
     stroke-dasharray: 8 1000;
@@ -285,13 +282,27 @@ label,
     font-size: 1.1875rem;
 }
 .kofi i {
+    position: relative;
     grid-row: 1;
-    align-self: start;
+}
+/* The light and the fill are apart: a hover never stops the light, so it stays in step with the jobs */
+.kofi i::before,
+.kofi i::after {
+    content: '';
+    position: absolute;
+    inset: 0 0 auto;
     height: 4px;
     background: var(--own);
+}
+.kofi i::before {
     opacity: 0.3;
-    transition: height 0.45s cubic-bezier(0.3, 0, 0.2, 1);
     animation: arrive var(--turn) linear infinite;
+}
+.kofi i::after {
+    bottom: -1px;
+    height: auto;
+    clip-path: inset(0 0 100%);
+    transition: clip-path 0.45s cubic-bezier(0.3, 0, 0.2, 1);
 }
 .kofi span {
     z-index: 1;
@@ -302,39 +313,43 @@ label,
     transition: color 0.3s ease-out;
 }
 .feed .desktop .job,
-.kofi .desktop {
+.kofi .desktop::before {
     animation-delay: 1.5s;
 }
 .feed .server .job,
-.kofi .server {
+.kofi .server::before {
     animation-delay: 3s;
 }
 .feed .phone .job,
-.kofi .phone {
+.kofi .phone::before {
     animation-delay: 4.5s;
 }
 .kofi:is(:hover, :focus-visible) {
     border-color: var(--ink);
     color: var(--ground);
 }
-.kofi:is(:hover, :focus-visible) i {
-    height: 100%;
-    opacity: 1;
-    animation: none;
+.kofi:is(:hover, :focus-visible) i::after {
+    clip-path: inset(0);
 }
 .kofi .laptop {
     grid-column: 1;
 }
 .kofi .desktop {
     grid-column: 2;
+}
+.kofi .desktop::after {
     transition-delay: 0.05s;
 }
 .kofi .server {
     grid-column: 3;
+}
+.kofi .server::after {
     transition-delay: 0.1s;
 }
 .kofi .phone {
     grid-column: 4;
+}
+.kofi .phone::after {
     transition-delay: 0.15s;
 }
 @keyframes job {
