@@ -11,8 +11,8 @@ for (const seed of [3, 7, 11, 42, 99])
         const sim = mesh(seeded(seed));
         for (let at = 0; at < 30 * 60 * 30; at++) {
             sim.step(1 / 30);
-            if (at === 9000) sim.now.offline = true;
-            if (at === 18000) sim.now.offline = false;
+            if (at === 9000) sim.kill('server');
+            if (at === 18000) sim.start('server');
             const { busy, loads } = sim.state();
             for (const m of MACHINES)
                 assert.ok(busy[m.name] <= m.slots && loads[m.name] <= m.cpus && loads[m.name] >= 0);
@@ -39,10 +39,42 @@ for (const seed of [3, 7, 11, 42, 99])
         assert.ok(sim.log.length <= 6);
     });
 
+test('a power cut ends the jobs of a machine, and their agents send them again', () => {
+    let failed = 0;
+    for (const seed of [3, 7, 11, 42, 99]) {
+        const sim = mesh(seeded(seed));
+        const text = new Set();
+        for (let at = 0; at < 30 * 300; at++) {
+            sim.step(1 / 30);
+            if (at % 1800 === 600) sim.kill('desktop');
+            if (at % 1800 === 1200) sim.start('desktop');
+            for (const block of sim.log) for (const line of block.lines) text.add(line);
+            const { off, loads, busy } = sim.state();
+            if (off.length) assert.equal(loads.desktop, 0);
+            if (at % 1800 === 1000) assert.equal(busy.desktop, 0);
+        }
+        if (text.has('shared-compute: job failed: lost desktop for 60 s')) failed++;
+        assert.ok(sim.time - sim.arrows.at(-1).at < 15, 'it stopped');
+    }
+    assert.ok(failed >= 3, `only ${failed} runs lost a job`);
+});
+
+test('nothing stops for good when every machine loses its power', () => {
+    const sim = mesh(seeded(4));
+    const names = MACHINES.map((m) => m.name);
+    for (let at = 0; at < 300; at++) sim.step(1 / 30);
+    names.forEach(sim.kill);
+    for (let at = 0; at < 900; at++) sim.step(1 / 30);
+    const arrows = sim.arrows.length;
+    names.forEach(sim.start);
+    for (let at = 0; at < 900; at++) sim.step(1 / 30);
+    assert.ok(sim.arrows.length > arrows);
+});
+
 test('a job of the visitor goes next, from the laptop, and gets an answer when no machine fits', () => {
     const sim = mesh(seeded(3));
     for (let at = 0; at < 300; at++) sim.step(1 / 30);
-    sim.now.offline = true;
+    sim.kill('server');
     sim.send('disk');
     for (let at = 0; at < 90 && !sim.last?.mine; at++) sim.step(1 / 30);
     assert.ok(sim.last.mine && sim.last.ranked[0].out);

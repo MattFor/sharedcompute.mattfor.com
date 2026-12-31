@@ -10,7 +10,7 @@ const order = (id, now) => place(job(id), now).map((p) => (p.out ? `(${p.node})`
 test('machines rank by free CPUs, and a machine in use or on battery gets less', () => {
     assert.deepEqual(order('build'), ['desktop 12.9', 'server 7.4', 'laptop 2.8', '(phone)']);
     assert.deepEqual(order('build', { seat: 'desktop' }), ['server 7.4', 'desktop 6.9', 'laptop 2.8', '(phone)']);
-    assert.deepEqual(order('build', { seat: 'desktop', battery: true, offline: true }), [
+    assert.deepEqual(order('build', { seat: 'desktop', battery: true, off: ['server'] }), [
         'desktop 6.9',
         'laptop -5.2',
         '(server)',
@@ -26,7 +26,7 @@ test('a job goes only where its needs are, or to the machine that it names', () 
     );
     assert.equal(printed(job('windows'), windows[0])[0], 'running on desktop via vm/windows/11 (score 12.9)');
     assert.equal(place(job('phone'))[0].node, 'phone');
-    assert.equal(verdict(place(job('disk'), { offline: true })), 'No machine takes a job with these needs now.');
+    assert.equal(verdict(place(job('disk'), { off: ['server'] })), 'No machine takes a job with these needs now.');
 });
 
 test('the page without its script shows the first job as the script does', () => {

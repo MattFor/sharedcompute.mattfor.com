@@ -134,30 +134,32 @@
             <div class="wrap diagram">
                 <div class="step heads">
                     <div class="text">
-                        <p>Four sample machines. Each square is a CPU:</p>
+                        <p>Four sample machines. <span class="js-only">A click cuts the power of one.</span></p>
+                        <p>Each square is a CPU:</p>
                         <p>
                             <span class="key"><i class="busy"></i>busy</span><span class="key"><i class="kept"></i>reserved</span><span class="key"><i></i>free</span>
                         </p>
                     </div>
                     <ul class="machines">
                         <li class="machine laptop">
-                            <b>laptop</b><span>8 CPUs</span
+                            <button type="button" aria-pressed="true" aria-label="Power of the laptop">laptop</button><span>8 CPUs</span
                             ><span class="cpus" role="img" aria-label="8 CPUs, 5 busy"
                                 ><i class="busy"></i><i class="busy"></i><i class="busy"></i><i class="busy"></i><i class="busy"></i><i></i><i class="kept"></i><i class="kept"></i
                             ></span>
                         </li>
                         <li class="machine desktop">
-                            <b>desktop</b><span>GPU, Windows VM</span
+                            <button type="button" aria-pressed="true" aria-label="Power of the desktop">desktop</button><span>GPU, Windows VM</span
                             ><span class="cpus" role="img" aria-label="16 CPUs, 3 busy"
                                 ><i class="busy"></i><i class="busy"></i><i class="busy"></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i
                             ></span>
                         </li>
                         <li class="machine server">
-                            <b>server</b><span>900 GB of free disk</span
+                            <button type="button" aria-pressed="true" aria-label="Power of the server">server</button><span>900 GB of free disk</span
                             ><span class="cpus" role="img" aria-label="8 CPUs, 1 busy"><i class="busy"></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span>
                         </li>
                         <li class="machine phone">
-                            <b>phone</b><span>only by name</span><span class="cpus" role="img" aria-label="4 CPUs, 0 busy"><i></i><i></i><i></i><i></i></span>
+                            <button type="button" aria-pressed="true" aria-label="Power of the phone">phone</button><span>only by name</span
+                            ><span class="cpus" role="img" aria-label="4 CPUs, 0 busy"><i></i><i></i><i></i><i></i></span>
                         </li>
                     </ul>
                 </div>
@@ -186,7 +188,6 @@
                                     </div>
                                 </fieldset>
                                 <label class="switch laptop"><span>Laptop on battery</span><input type="checkbox" name="battery" role="switch" /></label>
-                                <label class="switch server"><span>Server offline</span><input type="checkbox" name="offline" role="switch" /></label>
                                 <button type="button" id="pause">Pause</button>
                             </div>
                         </form>
@@ -296,13 +297,32 @@
                 <h2>Scaling to data center capacity</h2>
                 <p class="lead">Every machine adds its CPUs, memory and GPUs to the mesh. Teams are separate groups: each one adds capacity, and no team sees another.</p>
                 <div class="scale">
-                    <div class="sliders js-only">
-                        <label for="teams-count">Teams</label>
-                        <input type="range" id="teams-count" min="0" max="8" value="2" />
-                        <output for="teams-count">2</output>
-                        <label for="group-size">Machines in each group</label>
-                        <input type="range" id="group-size" min="2" max="60" value="15" />
-                        <output for="group-size">15</output>
+                    <div class="controls js-only">
+                        <div class="sliders">
+                            <h3>Size of the mesh</h3>
+                            <label for="teams-count">Teams</label>
+                            <input type="range" id="teams-count" min="0" max="8" value="2" autocomplete="off" />
+                            <output for="teams-count">2</output>
+                            <label for="group-size">Machines in each group</label>
+                            <input type="range" id="group-size" min="2" max="60" value="15" autocomplete="off" />
+                            <output for="group-size">15</output>
+                        </div>
+                        <div class="sliders">
+                            <h3 id="target">Every machine</h3>
+                            <label for="part-cpus">CPUs</label>
+                            <input type="range" id="part-cpus" min="0" max="6" value="3" autocomplete="off" />
+                            <output for="part-cpus">mixed</output>
+                            <label for="part-memory">Memory</label>
+                            <input type="range" id="part-memory" min="0" max="8" value="4" autocomplete="off" />
+                            <output for="part-memory">mixed</output>
+                            <label for="part-gpus">GPUs</label>
+                            <input type="range" id="part-gpus" min="0" max="4" value="2" autocomplete="off" />
+                            <output for="part-gpus">mixed</output>
+                        </div>
+                        <p class="actions">
+                            <button type="button" id="failure">Random power cut</button><button type="button" id="power" disabled>Cut the power</button
+                            ><button type="button" id="every" disabled>Every machine</button>
+                        </p>
                     </div>
                     <dl class="sums">
                         <div>
@@ -322,14 +342,19 @@
                             <dd id="sum-memory">1.7 TB</dd>
                         </div>
                         <div class="js-only">
-                            <dt>jobs now</dt>
+                            <dt>jobs running</dt>
                             <dd id="sum-jobs">0</dd>
                         </div>
+                        <div class="js-only">
+                            <dt>jobs waiting</dt>
+                            <dd id="sum-queue">0</dd>
+                        </div>
                     </dl>
+                    <p id="event" class="js-only" role="status">A click on a machine cuts its power and selects it for the hardware sliders. A second click starts it.</p>
                     <canvas id="floor" class="js-only" role="img" aria-label="Simulation: the CPUs of every machine fill with jobs, and lines show jobs between machines and groups"></canvas>
                     <p class="small">
-                        The mix of sample machines is a laptop with 8 CPUs, a desktop with 16 CPUs and a GPU, and a server with 8 CPUs. The CPUs equal <span id="sum-servers">3.8</span> servers with
-                        128 CPUs each. A hub carries a team of about 60 machines. The number of teams has no fixed limit.
+                        A simulation with sample machines: laptops with 8 CPUs, desktops with 16 CPUs and a GPU, and servers with 8 CPUs. The CPUs now equal <span id="sum-servers">3.8</span> servers
+                        with 128 CPUs each. A hub carries a team of about 60 machines, and the number of teams has no fixed limit.
                     </p>
                 </div>
                 <div class="cols">

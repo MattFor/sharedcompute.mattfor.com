@@ -20,6 +20,7 @@ const heads = MACHINES.map((m) => ({
     head: document.querySelector(`.machine.${m.name}`),
     cells: [...document.querySelectorAll(`.machine.${m.name} .cpus i`)],
     card: document.querySelector(`.score.${m.name}`),
+    power: document.querySelector(`.machine.${m.name} button`),
     score: 0,
     goal: 0
 }));
@@ -52,6 +53,10 @@ function draw(seconds) {
             if (one.end !== null && one.end < oldest) return el.remove();
             if (!one.done) el.style.height = `${((one.end ?? sim.time) - one.at) * SPEED}px`;
             one.done = one.end !== null;
+            if (one.lost && !el.matches('.lost')) {
+                el.classList.add('lost');
+                el.firstElementChild.textContent += ' lost';
+            }
         } else {
             if (one.at < oldest) return el.remove();
             const way = ease(Math.min(1, (sim.time - one.at) / TRIP));
@@ -66,11 +71,11 @@ function draw(seconds) {
     stream.style.transform = `translateY(${height - 28 - sim.time * SPEED}px)`;
 
     if (sim.last !== ranking) rank();
-    const { seat, offline, loads } = sim.state();
+    const { seat, off, loads } = sim.state();
     for (const m of heads) {
         const free = seat === m.name ? kept(m.cpus) : 0;
         const load = Math.round(loads[m.name]);
-        m.head.classList.toggle('off', offline && m.name === 'server');
+        m.head.classList.toggle('off', off.includes(m.name));
         m.cells.forEach((cell, at) => {
             const name = at < load ? 'busy' : at >= m.cpus - free ? 'kept' : '';
             if (cell.className !== name) cell.className = name;
@@ -80,7 +85,8 @@ function draw(seconds) {
         const number = m.card.firstElementChild;
         if (number.textContent !== text) number.textContent = text;
     }
-    if (form.elements.seat.value !== seat) form.elements.seat.value = seat;
+    // An empty value cannot be set on the group itself
+    if (form.elements.seat.value !== seat) for (const one of form.elements.seat) one.checked = one.value === seat;
 
     write();
 }
@@ -165,6 +171,16 @@ function drive() {
     frame = requestAnimationFrame(tick);
 }
 
+for (const { name, power } of heads)
+    power.addEventListener('click', () => {
+        const on = sim.now.off.includes(name);
+        sim[on ? 'start' : 'kill'](name);
+        power.ariaPressed = `${on}`;
+        if (name === 'laptop') for (const button of form.querySelectorAll('[data-job]')) button.disabled = !on;
+        running = true;
+        drive();
+        draw(0);
+    });
 form.addEventListener('click', ({ target }) => {
     const job = target.closest('[data-job]')?.dataset.job;
     if (job) {
@@ -177,7 +193,6 @@ form.addEventListener('change', ({ target }) => {
     if (target.name === 'seat') sim.wander = false;
     sim.now.seat = form.elements.seat.value;
     sim.now.battery = form.elements.battery.checked;
-    sim.now.offline = form.elements.offline.checked;
     draw(0);
 });
 pause.addEventListener('click', () => {

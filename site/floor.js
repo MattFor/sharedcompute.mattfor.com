@@ -5,13 +5,18 @@ export const MIX = [
     { name: 'desktop', cpus: 16, memory: 64, gpus: 1 },
     { name: 'server', cpus: 8, memory: 32, gpus: 0 }
 ];
+export const NOTICE = 3; // seconds until the sender knows that a machine is gone, 60 in the program
 
 export function floor(random = Math.random) {
     const between = (low, high) => low + random() * (high - low);
     let groups = []; // groups[0] is the own mesh, the others are teams
     let due = 0;
+    let retry = 0;
+    const preset = {}; // hardware that the visitor set for every machine
     const model = {
-        jobs: [], // { from, to, group, cpus, at, end }
+        jobs: [], // { from, to, group, target, cpus, memory, gpus, at, end }
+        queue: [], // no machine is free for these
+        lost: [], // { job, at }: their machine went away
         sent: [], // what the page has not drawn yet
         time: 0,
         get groups() {
@@ -22,51 +27,112 @@ export function floor(random = Math.random) {
             groups = Array.from({ length: teams + 1 }, (_, group) =>
                 Array.from(
                     { length: size },
-                    (_, at) => groups[group]?.[at] ?? { ...MIX[at % MIX.length], group, at, used: 0 }
+                    (_, at) =>
+                        groups[group]?.[at] ?? {
+                            ...MIX[at % MIX.length],
+                            ...preset,
+                            group,
+                            at,
+                            on: true,
+                            used: { cpus: 0, memory: 0, gpus: 0 }
+                        }
                 )
             );
-            const alive = new Set(groups.flat());
-            model.jobs = model.jobs.filter((job) => (alive.has(job.from) && alive.has(job.to)) || free(job));
+            const here = new Set(groups.flat());
+            end((job) => !here.has(job.from) || !here.has(job.to));
+            model.queue = model.queue.filter((job) => here.has(job.from) && groups[job.target]);
+            model.lost = model.lost.filter(({ job }) => here.has(job.from) && groups[job.target]);
+        },
+        /** New hardware for one machine, or for every machine now and later */
+        set(machine, key, value) {
+            if (!machine) preset[key] = value;
+            for (const one of machine ? [machine] : groups.flat()) one[key] = value;
+        },
+        /** Cuts the power. Gives the number of jobs that this machine ran. */
+        kill(machine) {
+            machine.on = false;
+            for (const job of model.jobs) if (job.from === machine) job.end = Math.min(job.end, model.time + NOTICE);
+            const gone = end((job) => job.to === machine);
+            // The sender sees the failure and sends the job again. A machine without power sends nothing
+            model.lost.push(...gone.map((job) => ({ job, at: model.time })));
+            return gone.length;
+        },
+        start(machine) {
+            machine.on = true;
         },
         total() {
-            const all = groups.flat();
-            const sum = (key) => all.reduce((total, one) => total + one[key], 0);
+            const live = groups.flat().filter((one) => one.on);
+            const sum = (key) => live.reduce((total, one) => total + one[key], 0);
             return {
-                machines: all.length,
+                machines: live.length,
                 cpus: sum('cpus'),
                 gpus: sum('gpus'),
                 memory: sum('memory'),
                 jobs: model.jobs.length,
-                used: sum('used')
+                queue: model.queue.length + model.lost.length
             };
         },
         step(seconds) {
             model.time += seconds;
-            model.jobs = model.jobs.filter((job) => job.end > model.time || free(job));
-            const all = groups.flat();
-            due += seconds * all.length * 0.17;
-            for (; due >= 1; due--) start(all[Math.floor(random() * all.length)]);
+            end((job) => job.end <= model.time);
+            const again = model.lost.filter(({ at }) => model.time - at >= NOTICE);
+            if (again.length) {
+                model.lost = model.lost.filter((one) => !again.includes(one));
+                model.queue.unshift(...again.map(({ job }) => job));
+                retry = 0;
+            }
+            if (model.time >= retry) {
+                retry = model.time + 0.25;
+                model.queue = model.queue.filter((job) => job.from.on && start(job) === 'busy');
+            }
+            const live = groups.flat().filter((one) => one.on);
+            due = live.length ? due + seconds * live.length * 0.17 : 0;
+            for (; due >= 1; due--) {
+                if (model.queue.length >= live.length) continue;
+                const job = make(live[Math.floor(random() * live.length)]);
+                if (start(job) === 'busy') model.queue.push(job);
+            }
         }
     };
 
-    /** Gives the CPUs back. False, so that a filter drops the job. */
-    function free(job) {
-        job.to.used -= job.cpus;
-        return false;
+    /** Ends each job that `test` names, gives its share back, and returns these jobs */
+    function end(test) {
+        const over = model.jobs.filter(test);
+        if (!over.length) return over;
+        const set = new Set(over);
+        model.jobs = model.jobs.filter((job) => !set.has(job));
+        for (const { to, ...job } of over) for (const key of Object.keys(to.used)) to.used[key] -= job[key];
+        return over;
     }
-    function start(from) {
-        const cpus = Math.round(between(2, 8));
+    function make(from) {
         // Teams do not see each other: a job stays in its group, or passes between a team and the own mesh
         const other = from.group ? 0 : 1 + Math.floor(random() * (groups.length - 1));
-        const away = groups.length > 1 && random() < 0.35;
-        const to = groups[away ? other : from.group].reduce((best, one) =>
-            one.cpus - one.used > best.cpus - best.used ? one : best
-        );
-        if (to.cpus - to.used < cpus) return;
-        to.used += cpus;
-        const job = { from, to, group: from.group, cpus, at: model.time, end: model.time + between(4, 12) };
-        model.jobs.push(job);
-        model.sent.push(job);
+        return {
+            from,
+            group: from.group,
+            target: groups.length > 1 && random() < 0.35 ? other : from.group,
+            cpus: Math.ceil(from.cpus * between(0.2, 0.9)),
+            memory: Math.ceil(from.memory * between(0.1, 0.6)),
+            gpus: random() < 0.2 ? 1 : 0
+        };
+    }
+    /** 'runs', 'busy', or 'none' where no machine has the hardware */
+    function start(job) {
+        const needs = ['cpus', 'memory', 'gpus'];
+        const able = groups[job.target].filter((one) => one.on && needs.every((key) => one[key] >= job[key]));
+        if (!able.length) return 'none';
+        let [best, most] = [null, 0];
+        for (const one of able) {
+            if (needs.some((key) => one[key] - one.used[key] < job[key])) continue;
+            const free = one.cpus - one.used.cpus + random();
+            if (free > most) [best, most] = [one, free];
+        }
+        if (!best) return 'busy';
+        for (const key of needs) best.used[key] += job[key];
+        const run = { ...job, to: best, at: model.time, end: model.time + between(4, 12) };
+        model.jobs.push(run);
+        model.sent.push(run);
+        return 'runs';
     }
     return model;
 }

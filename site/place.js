@@ -78,12 +78,12 @@ export const JOBS = [
 export const kept = (cpus) => Math.max(cpus >> 2, Math.max(1, cpus >> 3) + 1);
 
 /** The rules and the words of crates/sc-jobs/src/place.rs, as far as these machines need them. */
-export function place(job, { seat = '', battery = false, offline = false, loads = {}, busy = {} } = {}) {
+export function place(job, { seat = '', battery = false, off = [], loads = {}, busy = {} } = {}) {
     return MACHINES.map((m) => {
         const notes = [];
         for (const need of job.needs ?? [])
             if (!m.caps.some((cap) => `${cap}/`.startsWith(`${need}/`))) notes.push(`lacks ${need}`);
-        if (offline && m.name === 'server') notes.push('offline');
+        if (off.includes(m.name)) notes.push('offline');
         if (job.on ? job.on !== m.name : m.named)
             notes.push(job.on ? `not ${job.on} (--on)` : 'takes jobs only with --on');
         if ((busy[m.name] ?? 0) >= m.slots) notes.push('no free slot');

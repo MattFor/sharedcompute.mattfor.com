@@ -289,11 +289,28 @@ label,
     border-bottom: 4px solid var(--own);
     text-align: center;
 }
-.machine b {
+.machine {
+    position: relative;
+}
+.machine button {
+    padding: 0;
+    background: none;
     color: var(--own);
     font-weight: 800;
     font-size: 1.25rem;
     line-height: 1.2;
+}
+/* The whole head is the button */
+.machine button::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+}
+.machine:hover {
+    background: var(--raise);
+}
+.machine.off button {
+    text-decoration: line-through 2px;
 }
 .machine > span {
     color: var(--dim);
@@ -478,6 +495,9 @@ i.kept {
     left: 1.1rem;
     padding-inline: 0.2rem;
     background: var(--ground);
+}
+.bar.lost {
+    background: repeating-linear-gradient(-45deg, var(--own) 0 2px, var(--ground) 2px 5px);
 }
 .bar.phone span {
     right: 1.1rem;
@@ -739,14 +759,49 @@ legend {
 .scale {
     margin: 2rem 0 3rem;
 }
+.controls {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 1.25rem var(--gap);
+    align-items: start;
+}
+.controls > p {
+    margin: 0;
+}
+.actions {
+    grid-column: 1 / -1;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+}
+.actions button,
+.jobs button {
+    border: 2px solid var(--line);
+    background: transparent;
+    color: var(--ink);
+}
+.actions button {
+    padding: 0.4rem 0.8rem;
+}
+.actions button:hover:enabled {
+    border-color: var(--laptop);
+    background: var(--raise);
+}
+button:disabled {
+    opacity: 0.45;
+    cursor: default;
+}
 .sliders {
     display: grid;
-    grid-template-columns: auto minmax(0, 1fr) 2.5rem;
-    gap: 0.6rem 1.25rem;
+    grid-template-columns: auto minmax(0, 1fr) 4.5rem;
+    gap: 0.4rem 1.25rem;
     align-items: center;
 }
-.sliders label {
-    font-weight: 700;
+.sliders h3 {
+    grid-column: 1 / -1;
+}
+.sliders h3::first-letter {
+    text-transform: uppercase;
 }
 .sliders output {
     font-weight: 800;
@@ -785,7 +840,7 @@ input[type='range']:hover::-moz-range-thumb {
 }
 .sums {
     display: grid;
-    grid-template-columns: repeat(5, minmax(0, 1fr));
+    grid-template-columns: repeat(6, minmax(0, 1fr));
     margin: 1.5rem 0;
     border-block: 1px solid var(--line);
 }
@@ -811,8 +866,13 @@ input[type='range']:hover::-moz-range-thumb {
     font-variant-numeric: tabular-nums;
     white-space: nowrap;
 }
+#event {
+    min-height: 3em;
+    margin: 0 0 0.5rem;
+}
 #floor {
     display: block;
+    touch-action: manipulation;
     width: 100%;
     height: 30rem;
 }
@@ -935,6 +995,7 @@ footer.band > * {
         scroll-padding-top: 6rem;
     }
     .step,
+    .controls,
     .cols,
     .ways {
         grid-template-columns: minmax(0, 1fr);
@@ -963,20 +1024,12 @@ footer.band > * {
 }
 @media (max-width: 40rem) {
     .sliders {
-        grid-template-columns: minmax(0, 1fr) auto;
-        gap: 0 1rem;
+        grid-template-columns: auto minmax(0, 1fr) 3.9rem;
+        gap: 0.3rem 0.8rem;
     }
-    .sliders input {
-        grid-row-start: span 1;
-        grid-column: 1 / -1;
-        order: 1;
-    }
-    .sliders [for='group-size'],
-    .sliders [for='group-size'] ~ output {
-        order: 2;
-    }
-    .sliders #group-size {
-        order: 3;
+    .sliders label {
+        max-width: 6.5rem;
+        line-height: 1.2;
     }
     .sums {
         grid-template-columns: repeat(6, minmax(0, 1fr));
@@ -1001,7 +1054,7 @@ footer.band > * {
     .machine {
         margin-inline: 0.15rem;
     }
-    .machine b {
+    .machine button {
         font-size: 1rem;
     }
     .machine > span:not(.cpus) {
