@@ -5,6 +5,9 @@ export const MIX = [
     { name: 'desktop', cpus: 16, memory: 64, gpus: 1 },
     { name: 'server', cpus: 8, memory: 32, gpus: 0 }
 ];
+const WORK = ['cargo test', 'cargo build', 'pytest', 'npm test', 'make-data.py', 'go build'];
+const GPU_WORK = ['train.py', 'render.py'];
+export const PAST = 121; // samples of the last minute, two in a second
 export const NOTICE = 3; // seconds until the sender knows that a machine is gone, 60 in the program
 
 export function floor(random = Math.random) {
@@ -12,9 +15,10 @@ export function floor(random = Math.random) {
     let groups = []; // groups[0] is the own mesh, the others are teams
     let due = 0;
     let retry = 0;
+    let sample = 0;
     const preset = {}; // hardware that the visitor set for every machine
     const model = {
-        jobs: [], // { from, to, group, target, cpus, memory, gpus, at, end }
+        jobs: [], // { name, from, to, group, target, cpus, memory, gpus, at, end }
         queue: [], // no machine is free for these
         lost: [], // { job, at }: their machine went away
         sent: [], // what the page has not drawn yet
@@ -34,6 +38,7 @@ export function floor(random = Math.random) {
                             group,
                             at,
                             on: true,
+                            past: [], // the share of busy CPUs
                             used: { cpus: 0, memory: 0, gpus: 0 }
                         }
                 )
@@ -86,11 +91,18 @@ export function floor(random = Math.random) {
                 model.queue = model.queue.filter((job) => job.from.on && start(job) === 'busy');
             }
             const live = groups.flat().filter((one) => one.on);
-            due = live.length ? due + seconds * live.length * 0.17 : 0;
+            due = live.length ? due + seconds * live.length * 0.21 : 0;
             for (; due >= 1; due--) {
-                if (model.queue.length >= live.length) continue;
                 const job = make(live[Math.floor(random() * live.length)]);
-                if (start(job) === 'busy') model.queue.push(job);
+                // A full group gets no more work, and the others go on
+                const ahead = model.queue.filter((one) => one.target === job.target).length;
+                if (ahead < groups[job.target].length / 2 && start(job) === 'busy') model.queue.push(job);
+            }
+            if (model.time < sample) return;
+            sample = model.time + 0.5;
+            for (const one of groups.flat()) {
+                one.past.push(Math.min(1, one.used.cpus / one.cpus));
+                if (one.past.length > PAST) one.past.shift();
             }
         }
     };
@@ -107,13 +119,18 @@ export function floor(random = Math.random) {
     function make(from) {
         // Teams do not see each other: a job stays in its group, or passes between a team and the own mesh
         const other = from.group ? 0 : 1 + Math.floor(random() * (groups.length - 1));
+        // All teams together send as much to the own mesh as it sends to them
+        const away = random() < (from.group ? 0.35 / (groups.length - 1) : 0.35);
+        const gpus = random() < 0.15 ? 1 : 0;
+        const names = gpus ? GPU_WORK : WORK;
         return {
+            name: names[Math.floor(random() * names.length)],
             from,
             group: from.group,
-            target: groups.length > 1 && random() < 0.35 ? other : from.group,
+            target: groups.length > 1 && away ? other : from.group,
             cpus: Math.ceil(from.cpus * between(0.2, 0.9)),
             memory: Math.ceil(from.memory * between(0.1, 0.6)),
-            gpus: random() < 0.2 ? 1 : 0
+            gpus
         };
     }
     /** 'runs', 'busy', or 'none' where no machine has the hardware */
@@ -129,7 +146,7 @@ export function floor(random = Math.random) {
         }
         if (!best) return 'busy';
         for (const key of needs) best.used[key] += job[key];
-        const run = { ...job, to: best, at: model.time, end: model.time + between(4, 12) };
+        const run = { ...job, to: best, at: model.time, end: model.time + between(5, 16) };
         model.jobs.push(run);
         model.sent.push(run);
         return 'runs';
@@ -137,12 +154,13 @@ export function floor(random = Math.random) {
     return model;
 }
 
-/** The largest square tiles for `count` machines in a box */
+/** Tiles for `count` machines that fill a box, a little wider than high */
 export function tiles(count, width, height) {
-    let best = { size: 0, columns: 1 };
+    let best = { size: 0 };
     for (let columns = 1; columns <= count; columns++) {
-        const size = Math.min(width / columns, height / Math.ceil(count / columns));
-        if (size > best.size) best = { size, columns };
+        const [w, h] = [width / columns, height / Math.ceil(count / columns)];
+        const size = Math.min(w / 1.3, h);
+        if (size > best.size) best = { size, columns, w, h };
     }
     return best;
 }

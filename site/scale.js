@@ -1,5 +1,5 @@
 // Draws the machines of floor.js on a canvas, and changes them: sliders, and clicks that cut the power.
-import { floor, tiles } from './floor.js';
+import { PAST, floor, tiles } from './floor.js';
 
 const TRIP = 0.7; // seconds that a line needs
 const STEPS = {
@@ -14,11 +14,11 @@ const parts = Object.keys(STEPS).map((key) => ({ key, input: $(`part-${key}`), t
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const pen = canvas.getContext('2d');
 const model = floor();
-const shapes = new Map(); // machine -> what is drawn now: { x, y, s, flash, levels, hues }
+const shapes = new Map(); // machine -> what is drawn now: { x, y, w, h, flash, levels, hues }
 const shown = {}; // the numbers as shown now
 let lines = [];
 let colours = [];
-let [ink, ground] = ['', ''];
+let [ink, dim, ground, raise, line] = ['', '', '', '', ''];
 let [width, height] = [0, 0];
 let [picked, hovered] = [null, null];
 
@@ -33,7 +33,7 @@ function paint() {
         return getComputedStyle(probe).color;
     };
     colours = Array.from({ length: 9 }, (_, at) => read(`group-${at}`));
-    [ink, ground] = [read('ink'), read('ground')];
+    [ink, dim, ground, raise, line] = ['ink', 'dim', 'ground', 'raise', 'line'].map(read);
     probe.remove();
 }
 
@@ -56,7 +56,7 @@ function places() {
         if (!best || tile.size > best.tile.size) best = { columns, box, tile };
     }
     const { columns, box, tile } = best;
-    tile.size = Math.min(tile.size, 110);
+    const space = Math.min(12, tile.size * 0.12);
     return groups.map((machines, at) => {
         const x = (at % columns) * (box[0] + gap);
         const y = Math.floor(at / columns) * (box[1] + label + gap);
@@ -65,88 +65,200 @@ function places() {
             y,
             machines: machines.map((machine, n) => ({
                 machine,
-                x: x + ((n % tile.columns) + 0.5) * tile.size,
-                y: y + label + (Math.floor(n / tile.columns) + 0.5) * tile.size,
-                s: tile.size * 0.86
+                // The outer tiles end at the edges of the group
+                x:
+                    x +
+                    (n % tile.columns) * (tile.w + space / tile.columns) +
+                    (tile.w + space / tile.columns - space) / 2,
+                y: y + label + Math.floor(n / tile.columns) * tile.h + (tile.h - space) / 2,
+                w: tile.w + space / tile.columns - space,
+                h: tile.h - space
             }))
         };
     });
 }
 
-/** One machine: a cell for each CPU in the colour of the group that uses it, and a strip of GPUs below */
-function tile(machine, shape, jobs, near) {
-    const { s } = shape;
-    const [left, top] = [shape.x - s / 2, shape.y - s / 2];
-    const strip = machine.gpus ? Math.max(1.5, s * 0.13) : 0;
-    const body = strip ? s - strip - Math.max(1, s * 0.05) : s;
-    const { cpus } = machine;
-    const columns = cpus > 64 ? 16 : cpus > 16 ? 8 : Math.min(4, cpus);
-    const [w, h] = [s / columns, body / Math.ceil(cpus / columns)];
-    const gap = Math.max(0.5, Math.min(3, w * 0.16));
+function write(text, x, y, { colour = dim, bold = false, right = false, size = 14, fade = 1 } = {}) {
+    pen.globalAlpha = fade;
+    pen.fillStyle = colour;
+    pen.font = `${bold ? 800 : 400} ${size}px Overpass, sans-serif`;
+    const wide = pen.measureText(text).width;
+    pen.fillText(text, right ? x - wide : x, y);
+    return wide;
+}
 
-    if (!machine.on) {
+/** One machine. What fits is drawn: cells for CPUs, then the name, then the jobs, memory and GPUs as text */
+function tile(machine, shape, jobs, near) {
+    const { w, h, named, full } = shape;
+    const [left, top] = [shape.x - w / 2, shape.y - h / 2];
+    const pad = (w < 170 ? 8 : 12) * full;
+    const [x, wide] = [left + pad, w - 2 * pad];
+    const colour = colours[machine.group];
+    if (full) {
+        pen.globalAlpha = full;
+        pen.fillStyle = raise;
+        pen.fillRect(left, top, w, h);
+        pen.fillStyle = colour;
+        pen.fillRect(left, top, w, 3);
+    }
+
+    // The area of the CPU cells: the whole tile, or a strip below the name
+    const head = named * 20 + full * 14;
+    const strip = machine.gpus ? Math.max(1.5, Math.min(8, h * 0.1)) * (1 - full) : 0;
+    const whole = h - head - (strip ? strip + Math.max(1, h * 0.03) : 0);
+    const area = whole + (Math.min(40, Math.max(18, h * 0.16)) - whole) * full;
+    const y = top + head;
+    if (named)
+        write(`${machine.name} ${machine.at + 1}`, x, top + 12 * full, {
+            colour: machine.on ? colour : dim,
+            bold: true,
+            size: 13 + 3 * full,
+            fade: named
+        });
+
+    if (machine.on) cells(machine, shape, jobs, near, [x, y, wide, area]);
+    else {
         shape.levels.fill(0);
+        const size = Math.min(wide, whole);
         pen.globalAlpha = 0.55;
         pen.strokeStyle = ink;
-        pen.lineWidth = Math.max(0.75, Math.min(2, s / 24));
-        const inset = pen.lineWidth / 2;
-        pen.strokeRect(left + inset, top + inset, s - gap - inset * 2, s - gap - inset * 2);
+        pen.lineWidth = Math.max(0.75, Math.min(2, size / 24));
+        pen.strokeRect(left + 1, y + 1, w - 2, h - head - 2);
+        const [cx, cy, arm] = [shape.x, y + (h - head) / 2, Math.min(18, size * 0.18)];
         pen.beginPath();
-        pen.moveTo(left + s * 0.32, top + s * 0.32);
-        pen.lineTo(left + s * 0.64, top + s * 0.64);
-        pen.moveTo(left + s * 0.64, top + s * 0.32);
-        pen.lineTo(left + s * 0.32, top + s * 0.64);
+        pen.moveTo(cx - arm, cy - arm);
+        pen.lineTo(cx + arm, cy + arm);
+        pen.moveTo(cx + arm, cy - arm);
+        pen.lineTo(cx - arm, cy + arm);
         pen.stroke();
-    } else if (Math.min(w, h) < 1.8) {
-        // Too small for cells: each job is a band
-        pen.fillStyle = colours[machine.group];
-        pen.globalAlpha = 0.2;
-        pen.fillRect(left, top, s - gap, body - gap);
-        pen.globalAlpha = 1;
-        let y = top;
-        for (const job of jobs) {
-            const part = Math.min(top + body - gap - y, (body * job.cpus) / cpus);
-            if (part <= 0) break;
-            pen.fillStyle = colours[job.group];
-            pen.fillRect(left, y, s - gap, part);
-            y += part;
-        }
-    } else {
-        if (shape.levels.length !== cpus) {
-            shape.levels = new Float32Array(cpus);
-            shape.hues = new Uint8Array(cpus);
-        }
-        const { levels, hues } = shape;
-        let [job, rest] = [0, jobs[0]?.cpus ?? 0];
-        for (let at = 0; at < cpus; at++) {
-            while (!rest && job < jobs.length) rest = jobs[++job]?.cpus ?? 0;
-            const busy = rest > 0;
-            if (busy) [hues[at], rest] = [jobs[job].group, rest - 1];
-            levels[at] += ((busy ? 1 : 0) - levels[at]) * near;
-            pen.globalAlpha = 0.2 + 0.8 * levels[at];
-            pen.fillStyle = colours[levels[at] > 0.02 ? hues[at] : machine.group];
-            pen.fillRect(left + (at % columns) * w, top + Math.floor(at / columns) * h, w - gap, h - gap);
-        }
+        if (full) write('no power', x + wide, top + 12, { right: true, fade: full });
     }
-    if (strip && machine.on) {
+    if (strip > 0.5 && machine.on) {
         const busy = jobs.filter((one) => one.gpus);
         for (let at = 0; at < machine.gpus; at++) {
-            pen.globalAlpha = busy[at] ? 1 : 0.22;
+            pen.globalAlpha = (busy[at] ? 1 : 0.22) * (1 - full);
             pen.fillStyle = busy[at] ? colours[busy[at].group] : ink;
-            pen.fillRect(left + (at * s) / machine.gpus, top + s - strip - gap, s / machine.gpus - gap, strip);
+            pen.fillRect(left + (at * w) / machine.gpus, top + h - strip, w / machine.gpus - 1, strip);
         }
     }
+    if (full && machine.on) details(machine, jobs, full, [x, y + area + 12, wide, top + h - 12]);
+
     // The light of a power cut fades in place
     if (shape.flash > 0.01) {
         pen.globalAlpha = shape.flash;
         pen.fillStyle = ink;
-        pen.fillRect(left, top, s - gap, s - gap);
+        pen.fillRect(left, top, w, h);
     }
     if (machine === picked || machine === hovered) {
         pen.globalAlpha = machine === picked ? 1 : 0.6;
         pen.strokeStyle = ink;
         pen.lineWidth = 2;
-        pen.strokeRect(left - 3, top - 3, s - gap + 6, s - gap + 6);
+        pen.strokeRect(left + 1, top + 1, w - 2, h - 2);
+    }
+}
+
+/** Each CPU in the colour of the group that uses it */
+function cells({ cpus, group }, shape, jobs, near, [left, top, wide, high]) {
+    let columns = 1;
+    // The columns that make the cells most like squares
+    for (let next = 2; next <= cpus && wide / next >= (high * next) / 2 / cpus; next *= 2) columns = next;
+    const [w, h] = [wide / columns, high / Math.ceil(cpus / columns)];
+    if (Math.min(w, h) < 1.8) {
+        // Too small for cells: each job is a band
+        pen.fillStyle = colours[group];
+        pen.globalAlpha = 0.2;
+        pen.fillRect(left, top, wide, high);
+        pen.globalAlpha = 1;
+        let y = top;
+        for (const job of jobs) {
+            const part = Math.min(top + high - y, (high * job.cpus) / cpus);
+            if (part <= 0) break;
+            pen.fillStyle = colours[job.group];
+            pen.fillRect(left, y, wide, part);
+            y += part;
+        }
+        return;
+    }
+    if (shape.levels.length !== cpus) {
+        shape.levels = new Float32Array(cpus);
+        shape.hues = new Uint8Array(cpus);
+    }
+    const { levels, hues } = shape;
+    const gap = Math.max(0.5, Math.min(3, Math.min(w, h) * 0.16));
+    let [job, rest] = [0, jobs[0]?.cpus ?? 0];
+    for (let at = 0; at < cpus; at++) {
+        while (!rest && job < jobs.length) rest = jobs[++job]?.cpus ?? 0;
+        const busy = rest > 0;
+        if (busy) [hues[at], rest] = [jobs[job].group, rest - 1];
+        levels[at] += ((busy ? 1 : 0) - levels[at]) * near;
+        pen.globalAlpha = 0.2 + 0.8 * levels[at];
+        pen.fillStyle = colours[levels[at] > 0.02 ? hues[at] : group];
+        const [column, row] = [at % columns, Math.floor(at / columns)];
+        const edge = column === columns - 1 ? 0 : gap;
+        pen.fillRect(left + column * w, top + row * h, w - edge, h - gap);
+    }
+}
+
+/** The running jobs as rows, and the use of the hardware below them */
+function details(machine, jobs, fade, [left, top, wide, bottom]) {
+    const right = left + wide;
+    const { used } = machine;
+    const foot = bottom - top > 40;
+    if (foot) {
+        const y = bottom - 13;
+        write(`${wide > 230 ? 'memory ' : ''}${used.memory}/${gigabytes(machine.memory)}`, left, y, { fade });
+        const gpus = machine.gpus ? `, ${used.gpus}/${machine.gpus} GPU${machine.gpus > 1 ? 's' : ''}` : '';
+        const cpus = `${Math.min(used.cpus, machine.cpus)}/${machine.cpus} CPUs`;
+        if (wide > 140) write(`${cpus}${wide > 190 ? gpus : ''}`, right, y, { right: true, fade });
+    }
+    const row = 21;
+    const end = bottom - (foot ? 24 : 0);
+    const tall = end - top > 105 ? Math.min(200, (end - top) * 0.6, end - top - 2 * row) : 0;
+    if (tall) chart(machine, fade, [left, end - tall, wide, tall - 10]);
+    const room = Math.floor((end - tall - top) / row);
+    if (room < 1) return;
+    if (!jobs.length) return write('idle', left, top, { fade });
+    const rows = jobs.slice(0, room);
+    const more = jobs.length - rows.length;
+    rows.forEach((job, at) => {
+        const y = top + at * row;
+        pen.globalAlpha = fade;
+        pen.fillStyle = colours[job.group];
+        pen.fillRect(left, y, 4, 13);
+        const name = write(job.name, left + 12, y, { colour: ink, bold: true, fade });
+        if (12 + name + 38 > wide) return;
+        // The last row also counts the jobs that have no row
+        if (more && job === rows.at(-1)) return write(`+${more}`, right, y, { right: true, fade });
+        const time = write(`${Math.floor(model.time - job.at)} s`, right, y, { right: true, fade });
+        const from = job.from === machine ? 'own job' : `from ${job.from.name} ${job.from.at + 1}`;
+        pen.font = '400 14px Overpass, sans-serif';
+        if (12 + name + 14 + pen.measureText(from).width + 14 + Math.max(time, 26) < wide)
+            write(from, right - 40, y, { right: true, fade });
+    });
+}
+
+/** The share of busy CPUs in the last minute, the newest at the right */
+function chart({ past, group }, fade, [left, start, wide, all]) {
+    const [top, high] = [start + 18, all - 18];
+    const base = top + high;
+    write(wide > 170 ? 'busy CPUs, last minute' : 'busy CPUs', left, start, { size: 13, fade });
+    pen.globalAlpha = 0.5 * fade;
+    pen.fillStyle = line;
+    for (const part of [0, 0.5, 1]) pen.fillRect(left, Math.round(top + high * part), wide, 1);
+    if (past.length > 1) {
+        const at = (n) => left + wide - ((past.length - 1 - n) * wide) / (PAST - 1);
+        pen.beginPath();
+        past.forEach((share, n) => pen.lineTo(at(n), base - share * high));
+        pen.globalAlpha = fade;
+        pen.strokeStyle = colours[group];
+        pen.lineWidth = 2;
+        pen.lineJoin = 'round';
+        pen.stroke();
+        pen.lineTo(at(past.length - 1), base);
+        pen.lineTo(at(0), base);
+        pen.globalAlpha = 0.18 * fade;
+        pen.fillStyle = colours[group];
+        pen.fill();
     }
 }
 
@@ -164,13 +276,26 @@ function draw(seconds) {
     const goals = new Map(layout.flatMap((group) => group.machines.map((one) => [one.machine, one])));
     for (const [machine, { x, y }] of goals)
         if (!shapes.has(machine))
-            shapes.set(machine, { x, y, s: 0, flash: 0, levels: new Float32Array(0), hues: new Uint8Array(0) });
+            shapes.set(machine, {
+                x,
+                y,
+                w: 0,
+                h: 0,
+                named: 0,
+                full: 0,
+                flash: 0,
+                levels: new Float32Array(0),
+                hues: new Uint8Array(0)
+            });
     const filled = Map.groupBy(model.jobs, (job) => job.to);
     for (const [machine, shape] of shapes) {
-        const goal = goals.get(machine) ?? { x: shape.x, y: shape.y, s: 0 };
-        for (const key of ['x', 'y', 's']) shape[key] += (goal[key] - shape[key]) * near;
+        const goal = goals.get(machine) ?? { x: shape.x, y: shape.y, w: 0, h: 0 };
+        // The detail follows the size that the tile will have, so it never rests half faded
+        goal.named = goal.w >= 78 && goal.h >= 50 ? 1 : 0;
+        goal.full = goal.w >= 132 && goal.h >= 112 ? 1 : 0;
+        for (const key of ['x', 'y', 'w', 'h', 'named', 'full']) shape[key] += (goal[key] - shape[key]) * near;
         shape.flash = calm ? 0 : shape.flash * (1 - near);
-        if (shape.s < 0.5 && !goals.has(machine)) shapes.delete(machine);
+        if (shape.w < 0.5 && !goals.has(machine)) shapes.delete(machine);
         else tile(machine, shape, filled.get(machine) ?? [], near);
     }
 
@@ -185,8 +310,8 @@ function draw(seconds) {
         pen.globalAlpha = 1 - tail;
         // An edge in the colour of the page keeps the line apart from the cells
         for (const [colour, wide] of [
-            [ground, a.s < 30 ? 2.5 : 5],
-            [colours[group], a.s < 30 ? 1 : 2]
+            [ground, a.w < 30 ? 2.5 : 5],
+            [colours[group], a.w < 30 ? 1 : 2]
         ]) {
             pen.strokeStyle = colour;
             pen.lineWidth = wide;
@@ -299,9 +424,8 @@ for (const part of parts)
 const under = ({ offsetX, offsetY }) => {
     for (const group of model.groups)
         for (const machine of group) {
-            const { x, y, s } = shapes.get(machine) ?? { s: 0 };
-            // A finger needs more room than the smallest tiles have
-            if (Math.max(Math.abs(offsetX - x), Math.abs(offsetY - y)) <= s / 0.86 / 2) return machine;
+            const { x, y, w, h } = shapes.get(machine) ?? { w: 0, h: 0 };
+            if (Math.abs(offsetX - x) <= w / 2 + 1 && Math.abs(offsetY - y) <= h / 2 + 1) return machine;
         }
     return null;
 };
@@ -342,8 +466,8 @@ function drive() {
     frame = requestAnimationFrame(tick);
 }
 /** A still picture of a mesh at work */
-function settle() {
-    for (let at = 0; at < 300; at++) model.step(1 / 30);
+function settle(seconds = 10) {
+    for (let at = 0; at < seconds * 30; at++) model.step(1 / 30);
     model.sent.length = 0;
     draw(1);
 }
@@ -351,7 +475,7 @@ function settle() {
 paint();
 fit();
 change();
-settle();
+settle(60);
 document.fonts.ready.then(() => draw(0));
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => {
     paint();

@@ -14,6 +14,7 @@ The website of [Shared Compute](https://github.com/MattFor/shared-compute), smar
 - Five jobs to send into it. The machines rank by the rules and in the words of `shared-compute where`
 - Power cuts: a click on a machine cuts its power. Its jobs fail as in the program, and their agents send them again
 - A second simulation of capacity, up to 540 machines. Sliders set the teams, the machines, and the CPUs, memory and GPUs of one machine or of all
+- Detail by size: a large machine shows its jobs, memory, GPUs and the last minute of CPU use, and a small one only its CPUs
 - A table of access rights that prints the command and its answer for each change
 - Light and dark, from a phone to a wide screen. The first job shows without the script too
 - No cookie, no tracker, no request to another host. Plain HTML, CSS and small scripts without a build step

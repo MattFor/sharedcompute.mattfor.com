@@ -40,16 +40,16 @@ for (const seed of [1, 7, 42])
         assert.ok(seen > 1000);
     });
 
-test('the tiles fill the box and never leave it', () => {
+test('the tiles fill the box', () => {
     for (const [count, width, height] of [
         [1, 100, 50],
         [7, 300, 200],
         [60, 350, 90],
         [540, 1200, 480]
     ]) {
-        const { size, columns } = tiles(count, width, height);
-        assert.ok(size > 0 && size * columns <= width + 1e-6);
-        assert.ok(Math.ceil(count / columns) * size <= height + 1e-6);
+        const { columns, w, h } = tiles(count, width, height);
+        assert.ok(Math.abs(w * columns - width) < 1e-6);
+        assert.ok(Math.abs(h * Math.ceil(count / columns) - height) < 1e-6);
     }
 });
 
