@@ -196,26 +196,34 @@ label,
     max-width: 40rem;
     margin-top: 1.75rem;
 }
+/* The wires are drawn on 336 px, so all parts keep their share of the width */
 .maker {
+    container-type: inline-size;
+    position: relative;
     display: grid;
-    grid-template-columns: 7rem minmax(0, 1fr);
+    grid-template-columns: 33.33% minmax(0, 1fr);
     column-gap: 1.4rem;
     align-items: center;
+    width: min(100%, 21rem);
 }
 .maker img {
     display: block;
+    align-self: start;
+    width: 100%;
+    height: auto;
     border-radius: 3px;
 }
 .maker p {
     margin: 0;
     color: var(--dim);
-    line-height: 1.5;
+    font-size: 5.06cqw;
+    line-height: 1.4;
 }
 .maker p.name {
-    margin-bottom: 0.3rem;
+    margin-bottom: 1.2cqw;
     font-weight: 800;
-    font-size: 1.75rem;
-    line-height: 1.2;
+    font-size: 8.33cqw;
+    line-height: 1.15;
 }
 .maker p a {
     color: var(--ink);
@@ -226,42 +234,49 @@ label,
 .maker p a:hover {
     color: var(--laptop);
 }
-.maker svg {
+.maker :is(a, span) svg {
     height: 1em;
     margin-right: 0.35em;
     fill: currentcolor;
     vertical-align: -0.14em;
 }
-/* Four lanes lead to the button. A job runs down each one and lights its part of the edge */
+/* Four wires leave the traces of the chip. A job runs down each one and lights its part of the button */
 .feed,
 .kofi {
     --turn: 6s;
-    display: grid;
-    grid-column: 1 / -1;
-    grid-template-columns: repeat(4, 1fr);
 }
 .feed {
-    height: 2.25rem;
-    margin-top: 0.6rem;
-}
-.feed i {
-    position: relative;
-    justify-self: center;
-    width: 2px;
-    background: var(--own);
-}
-.feed i::after {
-    content: '';
     position: absolute;
-    left: -4px;
-    width: 10px;
-    height: 10px;
-    background: var(--own);
-    opacity: 0;
+    top: 0;
+    left: 0;
+    width: 100%;
+    fill: none;
+    stroke: none;
+    stroke-width: 2px;
+    pointer-events: none;
+}
+.feed path {
+    stroke: var(--own);
+}
+/* The picture is black in both themes */
+.feed .chip {
+    color-scheme: dark;
+}
+.feed .pad {
+    stroke-width: 4px;
+}
+.feed .job {
+    stroke-width: 8px;
+    stroke-dasharray: 8 1000;
+    stroke-dashoffset: 8;
     animation: job var(--turn) linear infinite;
 }
 .kofi {
     position: relative;
+    display: grid;
+    grid-column: 1 / -1;
+    grid-template-columns: repeat(4, 1fr);
+    margin-top: 16.07%;
     overflow: clip;
     border: 2px solid var(--line);
     border-radius: 3px;
@@ -286,16 +301,16 @@ label,
     text-align: center;
     transition: color 0.3s ease-out;
 }
-:is(.feed, .kofi) .desktop,
-:is(.feed, .kofi) .desktop::after {
+.feed .desktop .job,
+.kofi .desktop {
     animation-delay: 1.5s;
 }
-:is(.feed, .kofi) .server,
-:is(.feed, .kofi) .server::after {
+.feed .server .job,
+.kofi .server {
     animation-delay: 3s;
 }
-:is(.feed, .kofi) .phone,
-:is(.feed, .kofi) .phone::after {
+.feed .phone .job,
+.kofi .phone {
     animation-delay: 4.5s;
 }
 .kofi:is(:hover, :focus-visible) {
@@ -324,29 +339,19 @@ label,
 }
 @keyframes job {
     0% {
-        top: 0;
-        opacity: 0;
+        stroke-dashoffset: 8;
     }
-    3% {
-        opacity: 1;
-    }
-    14% {
-        top: calc(100% - 10px);
-        opacity: 1;
-        animation-timing-function: step-end;
-    }
-    15%,
+    20%,
     100% {
-        top: calc(100% - 10px);
-        opacity: 0;
+        stroke-dashoffset: calc(-1px * var(--long));
     }
 }
 @keyframes arrive {
     0%,
-    13% {
+    19% {
         opacity: 0.3;
     }
-    16% {
+    22% {
         opacity: 1;
     }
     60%,
